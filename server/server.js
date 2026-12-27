@@ -247,26 +247,31 @@ app.put('/api/books/:id', async (req, res) => {
 });
 
 app.get('/api/stats', async (req, res) => {
-  const books = await getAllBooks();
+  const [totals, genres] = await Promise.all([
+    Book.aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          read: { $sum: { $cond: ['$read', 1, 0] } },
+          averageRating: { $avg: '$rating' },
+        },
+      },
+    ]),
+    Book.aggregate([
+      { $group: { _id: '$genre', count: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+    ]),
+  ]);
 
-  const read = books.filter((book) => book.read).length;
-  const rated = books.filter((book) => book.rating !== null);
-  const averageRating =
-    rated.length === 0
-      ? null
-      : Math.round((rated.reduce((sum, book) => sum + book.rating, 0) / rated.length) * 10) / 10;
-
-  const byGenre = books.reduce(
-    (counts, book) => ({ ...counts, [book.genre]: (counts[book.genre] ?? 0) + 1 }),
-    {}
-  );
+  const { total, read, averageRating } = totals[0] ?? { total: 0, read: 0, averageRating: null };
 
   res.json({
-    total: books.length,
+    total,
     read,
-    unread: books.length - read,
-    averageRating,
-    byGenre,
+    unread: total - read,
+    averageRating: averageRating === null ? null : Math.round(averageRating * 10) / 10,
+    byGenre: Object.fromEntries(genres.map((g) => [g._id, g.count])),
   });
 });
 
