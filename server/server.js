@@ -1,6 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
+import { Author } from './models/Author.js';
+import { Book } from './models/Book.js';
 import { getAllBooks, getBookById, isDuplicate, createBook, replaceBook, deleteBook } from './booksStore.js';
 import { parseId, isPlainObject, validateBook, pickBookFields, validateListQuery } from './validate.js';
 
@@ -192,6 +194,7 @@ app.use((err, req, res, next) => {
 try {
   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
   console.log('Connected to MongoDB');
+  await Promise.all([Author.init(), Book.init()]);
 } catch (err) {
   console.error(`Could not connect to MongoDB: ${err.message}`);
   process.exit(1);
