@@ -29,11 +29,13 @@ const bookSchema = new mongoose.Schema(
     },
     genre: {
       type: String,
+      required: [true, 'genre must not be empty'],
       enum: { values: GENRES, message: 'genre must be one of: ' + GENRES.join(', ') },
       default: 'other',
     },
     read: {
       type: Boolean,
+      required: [true, 'read must be true or false'],
       default: false,
     },
     rating: {
@@ -65,8 +67,8 @@ const bookSchema = new mongoose.Schema(
         },
       ],
       validate: {
-        validator: (tags) => tags.length <= 5,
-        message: 'a book can have at most 5 tags',
+        validator: (tags) => Array.isArray(tags) && tags.length <= 5,
+        message: 'tags must be a list of at most 5 tags',
       },
     },
   },
