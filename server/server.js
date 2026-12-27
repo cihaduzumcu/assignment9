@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 import { Author } from './models/Author.js';
 import { Book, GENRES } from './models/Book.js';
 import { User } from './models/User.js';
@@ -11,6 +12,7 @@ const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/readinglist';
 const JWT_SECRET = process.env.JWT_SECRET ?? '';
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
 
 if (JWT_SECRET.length < 32) {
   console.error('JWT_SECRET is missing or shorter than 32 characters. See server/.env.example');
@@ -151,6 +153,30 @@ app.post('/api/auth/register', async (req, res) => {
   } catch (err) {
     handleDbError(err, res);
   }
+});
+
+function createToken(user) {
+  return jwt.sign({ role: user.role }, JWT_SECRET, {
+    subject: user.id,
+    algorithm: 'HS256',
+    expiresIn: JWT_EXPIRES_IN,
+  });
+}
+
+app.post('/api/auth/login', async (req, res) => {
+  const { email, password } = req.body ?? {};
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return sendError(res, 400, 'email and password are required and must be text');
+  }
+
+  const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+passwordHash');
+  const passwordMatches = user && (await bcrypt.compare(password, user.passwordHash));
+  if (!passwordMatches) {
+    res.set('WWW-Authenticate', 'Bearer');
+    return sendError(res, 401, 'Invalid email or password');
+  }
+
+  res.json({ token: createToken(user), user });
 });
 
 const AUTHOR_FIELDS = ['name', 'born'];
