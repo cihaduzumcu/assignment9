@@ -57,3 +57,19 @@ body {
 .error {
   color: #b00020;
 }
+
+.tags {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+
+.tags li {
+  background: #eee;
+  border-radius: 4px;
+  padding: 0 0.4rem;
+  font-size: 0.85rem;
+}

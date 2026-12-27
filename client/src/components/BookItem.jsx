@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ErrorMessage from './ErrorMessage.jsx';
 
 export default function BookItem({ book, onEdit, onUpdate, onDelete }) {
   const [busy, setBusy] = useState(false);
@@ -10,7 +11,7 @@ export default function BookItem({ book, onEdit, onUpdate, onDelete }) {
     try {
       await action();
     } catch (err) {
-      setError(err.message);
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -33,9 +34,15 @@ export default function BookItem({ book, onEdit, onUpdate, onDelete }) {
   return (
     <li className="book">
       <div>
-        <strong>{book.title}</strong> by {book.author} ({book.year}) · {book.genre}
+        <strong>{book.title}</strong> by {book.author?.name ?? 'Unknown author'} ({book.year}) · {book.genre}
       </div>
-
+        {book.tags.length > 0 && (
+          <ul className="tags">
+            {book.tags.map((tag, index) => (
+              <li key={`${tag}-${index}`}>{tag}</li>
+            ))}
+          </ul>
+        )}
       <div className="book-actions">
         <label>
           <input type="checkbox" checked={book.read} onChange={handleToggleRead} disabled={busy} />
@@ -64,7 +71,7 @@ export default function BookItem({ book, onEdit, onUpdate, onDelete }) {
         </button>
       </div>
 
-      {error && <p className="error">{error}</p>}
+      <ErrorMessage error={error} />
     </li>
   );
 }
