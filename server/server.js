@@ -1,10 +1,13 @@
 import express from 'express';
 import cors from 'cors';
+import mongoose from 'mongoose';
 import { getAllBooks, getBookById, isDuplicate, createBook, replaceBook, deleteBook } from './booksStore.js';
 import { parseId, isPlainObject, validateBook, pickBookFields, validateListQuery } from './validate.js';
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/readinglist';
 
 const app = express();
 
@@ -185,6 +188,14 @@ app.use((err, req, res, next) => {
   console.error(err);
   sendError(res, 500, 'Something went wrong');
 });
+
+try {
+  await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+  console.log('Connected to MongoDB');
+} catch (err) {
+  console.error(`Could not connect to MongoDB: ${err.message}`);
+  process.exit(1);
+}
 
 app.listen(PORT, () => {
   console.log(`Server listening on http://localhost:${PORT} (allowed origin: ${CLIENT_ORIGIN})`);
