@@ -7,6 +7,7 @@ import { Author } from './models/Author.js';
 import { Book, GENRES } from './models/Book.js';
 import { User } from './models/User.js';
 import { requireAuth } from './middleware/auth.js';
+import { logger } from './middleware/logger.js';
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -21,13 +22,12 @@ if (JWT_SECRET.length < 32) {
 }
 const app = express();
 
+app.use(logger);
+
 app.use(cors({ origin: CLIENT_ORIGIN, exposedHeaders: ['X-Total-Count'] }));
 app.use(express.json());
 
-app.use((req, res, next) => {
-  console.log(`${req.method} ${req.originalUrl}`);
-  next();
-});
+
 
 function sendError(res, status, message, details) {
   return res.status(status).json({ error: message, details });
