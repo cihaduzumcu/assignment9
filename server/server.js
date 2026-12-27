@@ -107,6 +107,14 @@ app.get('/api/authors/:id', async (req, res) => {
 
   res.json(author);
 });
+app.post('/api/authors', async (req, res) => {
+  try {
+    const author = await new Author(pickFields(req.body, AUTHOR_FIELDS)).save();
+    res.status(201).location(`/api/authors/${author.id}`).json(author);
+  } catch (err) {
+    handleDbError(err, res);
+  }
+});
 app.get('/api/books', async (req, res) => {
   const { error, value } = validateListQuery(req.query);
   if (error) return sendError(res, 400, error);
@@ -188,31 +196,6 @@ app.delete('/api/books/:id', async (req, res) => {
   res.status(204).end();
 });
 
-const AUTHOR_FIELDS = ['name', 'born'];
-
-app.get('/api/authors', async (req, res) => {
-  const authors = await Author.find().sort({ name: 1 });
-  res.json(authors);
-});
-
-app.get('/api/authors/:id', async (req, res) => {
-  const { id } = req.params;
-  if (!isValidId(id)) return sendError(res, 400, `"${id}" is not a valid id`);
-
-  const author = await Author.findById(id);
-  if (!author) return sendError(res, 404, `Author with id ${id} not found`);
-
-  res.json(author);
-});
-
-app.post('/api/authors', async (req, res) => {
-  try {
-    const author = await new Author(pickFields(req.body, AUTHOR_FIELDS)).save();
-    res.status(201).location(`/api/authors/${author.id}`).json(author);
-  } catch (err) {
-    handleDbError(err, res);
-  }
-});
 
 app.get('/api/stats', async (req, res) => {
   const books = await getAllBooks();
