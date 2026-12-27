@@ -46,6 +46,11 @@ body {
   margin-bottom: 0.5rem;
 }
 
+.book-list.loading {
+  opacity: 0.5;
+}
+
+.authors,
 .stats {
   background: white;
   border: 1px solid #ddd;

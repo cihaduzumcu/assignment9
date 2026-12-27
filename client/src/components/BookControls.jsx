@@ -1,6 +1,6 @@
 import { GENRES } from '../api/books.js';
 
-export default function BookControls({ filters, onChange }) {
+export default function BookControls({ filters, authors, onChange }) {
   function handleChange(event) {
     const { name, value } = event.target;
     onChange({ ...filters, [name]: value });
@@ -30,7 +30,15 @@ export default function BookControls({ filters, onChange }) {
         <option value="true">Read</option>
         <option value="false">Unread</option>
       </select>
-
+      
+      <select name="author" value={filters.author} onChange={handleChange}>
+        <option value="">All authors</option>
+        {authors.map((author) => (
+          <option key={author.id} value={author.id}>
+            {author.name}
+          </option>
+        ))}
+      </select>
       <select name="sort" value={filters.sort} onChange={handleChange}>
         <option value="">Sort by date added</option>
         <option value="title">Title</option>

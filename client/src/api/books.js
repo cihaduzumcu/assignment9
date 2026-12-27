@@ -1,10 +1,10 @@
-import { request } from './request.js';
+import { request, send } from './request.js';
 
 export const GENRES = ['fiction', 'non-fiction', 'science', 'history', 'fantasy', 'other'];
 
 
 
-export function getBooks(filters = {}, signal) {
+export async function getBooks(filters = {}, signal) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
     if (value !== '' && value !== null && value !== undefined) {
@@ -12,7 +12,8 @@ export function getBooks(filters = {}, signal) {
     }
   }
   const query = params.toString();
-  return request(`/books${query ? `?${query}` : ''}`, { signal });
+  const { data, headers } = await send(`/books${query ? `?${query}` : ''}`, { signal });
+  return { books: data, total: Number(headers.get('X-Total-Count')) };
 }
 
 export function getBook(id, signal) {
