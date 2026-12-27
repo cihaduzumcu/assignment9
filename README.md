@@ -477,6 +477,14 @@ docker compose exec -T mongo mongosh readinglist --quiet --eval "db.books.getInd
 
 ## Reasoning questions
 
+### 2. `unique`
+
+When I created "Dune" a second time, I got a `MongoServerError` with code `11000`. The database looks whether the book already exists, and if it does, it gives this error. A validator only checks the values of the new book itself, so it cannot know about the other books; that is why `unique` is not a validator but an index in the database. My `handleDbError` function recognises the code `11000` and answers `409`.
+
+### 3. Update validators
+
+With `findByIdAndUpdate` and no options, the year 3000 was saved in the database. With `runValidators: true`, I got a `ValidationError` for the year 4000 and nothing was changed. Without the rules, a user could save wrong information in the database. That is why `PATCH` and `PUT` find the book, change it and call `save()`, which always checks the rules of the schema.
+
 ### 4. Not found vs invalid
 
 A malformed id like `abc` is like a phone number with letters: there is no point in even calling it. My API answers `400` without asking the database. Without my check, Mongoose would throw a `CastError`, because it cannot convert the text to an ObjectId. A well-formed id that matches nothing is like a correct number that nobody uses: Mongoose searches for it and returns `null`, so my API answers `404` with a "not found" message.
