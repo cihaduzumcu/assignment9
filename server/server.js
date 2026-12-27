@@ -218,6 +218,7 @@ app.get('/api/books', async (req, res) => {
   if (error) return sendError(res, 400, error);
 
   const { filter, sort, limit, page } = value;
+  filter.owner = req.user._id;
   const [books, total] = await Promise.all([
     Book.find(filter)
       .collation({ locale: 'en', strength: 2 })
@@ -275,7 +276,7 @@ app.get('/api/books/:id', validateId, async (req, res) => {
   const { id } = req.params;
   
 
-  const book = await Book.findById(id).populate('author', 'name');
+  const book = await Book.findOne({ _id: id, owner: req.user._id }).populate('author', 'name');
   if (!book) return sendError(res, 404, `Book with id ${id} not found`);
 
   res.json(book);
@@ -288,7 +289,7 @@ app.post('/api/books', async (req, res) => {
   }
 
   try {
-    const book = await new Book(fields).save();
+    const book = await new Book({ ...fields, owner: req.user._id }).save();
     await book.populate('author', 'name');
     res.status(201).location(`/api/books/${book.id}`).json(book);
   } catch (err) {
@@ -300,7 +301,7 @@ app.delete('/api/books/:id', validateId, async (req, res) => {
   const { id } = req.params;
   
 
-  const book = await Book.findByIdAndDelete(id);
+  const book = await Book.findOneAndDelete({ _id: id, owner: req.user._id });
   if (!book) return sendError(res, 404, `Book with id ${id} not found`);
 
   res.status(204).end();
@@ -310,7 +311,7 @@ app.patch('/api/books/:id', validateId, async (req, res) => {
   const { id } = req.params;
   
 
-  const book = await Book.findById(id);
+  const book = await Book.findOne({ _id: id, owner: req.user._id });
   if (!book) return sendError(res, 404, `Book with id ${id} not found`);
 
   const fields = pickFields(req.body, BOOK_FIELDS);
@@ -332,7 +333,7 @@ app.put('/api/books/:id', validateId, async (req, res) => {
   const { id } = req.params;
   
 
-  const book = await Book.findById(id);
+  const book = await Book.findOne({ _id: id, owner: req.user._id });
   if (!book) return sendError(res, 404, `Book with id ${id} not found`);
 
   const fields = pickFields(req.body, BOOK_FIELDS);
@@ -341,7 +342,7 @@ app.put('/api/books/:id', validateId, async (req, res) => {
   }
 
   try {
-    const replacement = new Book(fields);
+    const replacement = new Book({ ...fields, owner: req.user._id });
     await replacement.validate();
     for (const field of BOOK_FIELDS) {
       book.set(field, replacement[field]);
@@ -355,8 +356,9 @@ app.put('/api/books/:id', validateId, async (req, res) => {
 });
 
 app.get('/api/stats', async (req, res) => {
-  const [totals, genres] = await Promise.all([
+    const [totals, genres] = await Promise.all([
     Book.aggregate([
+      { $match: { owner: req.user._id } },
       {
         $group: {
           _id: null,
@@ -367,6 +369,7 @@ app.get('/api/stats', async (req, res) => {
       },
     ]),
     Book.aggregate([
+      { $match: { owner: req.user._id } },
       { $group: { _id: '$genre', count: { $sum: 1 } } },
       { $sort: { _id: 1 } },
     ]),
