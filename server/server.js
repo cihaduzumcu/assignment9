@@ -3,6 +3,7 @@ import cors from 'cors';
 import mongoose from 'mongoose';
 import { Author } from './models/Author.js';
 import { Book, GENRES } from './models/Book.js';
+import { User } from './models/User.js';
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -337,7 +338,7 @@ app.use((err, req, res, next) => {
 try {
   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
   console.log('Connected to MongoDB');
-  await Promise.all([Author.init(), Book.init()]);
+    await Promise.all([Author.init(), Book.init(), User.init()]);
 } catch (err) {
   console.error(`Could not connect to MongoDB: ${err.message}`);
   process.exit(1);
