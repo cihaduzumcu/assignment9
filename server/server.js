@@ -6,7 +6,7 @@ import jwt from 'jsonwebtoken';
 import { Author } from './models/Author.js';
 import { Book, GENRES } from './models/Book.js';
 import { User } from './models/User.js';
-import { requireAuth } from './middleware/auth.js';
+import { requireAuth, requireRole } from './middleware/auth.js';
 import { logger } from './middleware/logger.js';
 import { validateId } from './middleware/validateId.js';
 
@@ -182,7 +182,7 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 //Everything below needs a valid token
-app.use('/api/me', requireAuth);
+app.use(['/api/me', '/api/books', '/api/authors', '/api/stats'], requireAuth);
 
 app.get('/api/me', (req, res) => {
   res.json(req.user);
@@ -231,7 +231,7 @@ app.get('/api/books', async (req, res) => {
   res.set('X-Total-Count', String(total)).json(books);
 });
 
-app.patch('/api/authors/:id', validateId, async (req, res) => {
+app.patch('/api/authors/:id', requireRole('admin'), validateId, async (req, res) => {
   const { id } = req.params;
   
 
@@ -247,7 +247,7 @@ app.patch('/api/authors/:id', validateId, async (req, res) => {
   }
 });
 
-app.delete('/api/authors/:id', validateId, async (req, res) => {
+app.delete('/api/authors/:id', requireRole('admin'), validateId, async (req, res) => {
   const { id } = req.params;
   
 
