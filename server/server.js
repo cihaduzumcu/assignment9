@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
+import bcrypt from 'bcrypt';
 import { Author } from './models/Author.js';
 import { Book, GENRES } from './models/Book.js';
 import { User } from './models/User.js';
@@ -120,6 +121,37 @@ function parseListQuery(query) {
   return { value: { filter, sort: { [sort]: order, _id: order }, limit, page } };
 }
 
+//Register and login
+const BCRYPT_COST = 12;
+const MIN_PASSWORD_CHARS = 8;
+const MAX_PASSWORD_BYTES = 72;
+
+function checkNewCredentials({ email, password }) {
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return 'email and password are required and must be text';
+  }
+  if (password.length < MIN_PASSWORD_CHARS) {
+    return `password must be at least ${MIN_PASSWORD_CHARS} characters`;
+  }
+  if (Buffer.byteLength(password) > MAX_PASSWORD_BYTES) {
+    return `password must be at most ${MAX_PASSWORD_BYTES} bytes`;
+  }
+  return null;
+}
+
+app.post('/api/auth/register', async (req, res) => {
+  const { email, password } = req.body ?? {};
+  const problem = checkNewCredentials({ email, password });
+  if (problem) return sendError(res, 400, problem);
+
+  try {
+    const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+    const user = await User.create({ email, passwordHash });
+    res.status(201).json(user);
+  } catch (err) {
+    handleDbError(err, res);
+  }
+});
 
 const AUTHOR_FIELDS = ['name', 'born'];
 
