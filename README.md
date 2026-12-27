@@ -428,6 +428,8 @@ docker compose exec -T mongo mongosh readinglist --quiet --eval "db.books.findOn
 }
 ```
 
+The book stores only the id of its author (a reference), but the tags themselves are inside the book (embedded).
+
 ### db.authors.findOne()
 
 ```bash
@@ -444,6 +446,8 @@ docker compose exec -T mongo mongosh readinglist --quiet --eval "db.authors.find
   __v: 0
 }
 ```
+
+In the database the author has `_id` and `__v`. The API shows `id` and hides `__v`, because of the `toJSON` transform.
 
 ### db.books.getIndexes()
 
@@ -475,6 +479,8 @@ docker compose exec -T mongo mongosh readinglist --quiet --eval "db.books.getInd
 ]
 ```
 
+The second index, `title_1_author_1`, is my unique index. `strength: 2` makes it ignore upper and lower case.
+
 ## Reasoning questions
 
 ### 1. Persistence
@@ -504,3 +510,22 @@ I removed my check and deleted George Orwell, who still had a book. After that, 
 ### 7. Secrets and configuration
 
 The connection string is in `server/.env`, in `server/.env.example`, and as a default value in `server.js` and `seed.js`. All of them are committed except `.env`, which is listed in `.gitignore`. A classmate copies `.env.example` to `.env` and writes their own address there, without editing any code. If `.env` contained a password and were on GitHub, other people could access the database too, which would be bad.
+
+## Self-study notes
+
+### Case-insensitive titles with a collation
+
+A collation is a set of rules for comparing text. The unique index in `models/Book.js` uses `strength: 2`, so "Emma" and "EMMA" count as the same title. With `strength: 3` they would be different titles, and with `strength: 1` they would also be the same, but letters with accents would be ignored too, so "Ermiş" and "Ermis" would be the same book. I tested it by adding "ANIMAL FARM" after "Animal Farm" and got `409` (request 11). Source: [MongoDB - Collation](https://www.mongodb.com/docs/manual/reference/collation/)
+
+### `lean()` and the `toJSON` transform
+
+With `lean()`, Mongoose returns the plain data from the database, so our `toJSON` transform is not applied. In my test the normal result had `id`, but the `lean()` result had `_id` and `__v` instead. The client finds books by `book.id`, so using `lean()` in the API would break it. That is why I do not use it. Source: [Mongoose - Lean](https://mongoosejs.com/docs/tutorials/lean.html)
+
+### Logging the queries of `populate`
+
+`mongoose.set('debug', true)` prints every query that Mongoose sends. When I asked for up to ten books with `populate`, it printed two lines: one `books.find` and one `authors.find` with all author ids in `$in`. So `populate` asks for all authors at once and not one by one. Source: [Mongoose - set()](https://mongoosejs.com/docs/api/mongoose.html#Mongoose.prototype.set())
+
+## Challenges
+
+- **Blank page:** after I split the API module, the page was completely blank. Some lines of the old `request` function were left in `books.js`, and the browser reported "Illegal return statement". Deleting these lines fixed it. Next time I will open the browser console first, because it shows which file has the error.
+- **Empty curl output:** the first curl outputs for this README were empty, because the server was not running. After starting the server and sending the requests again, the outputs were complete. If curl returns nothing again, I will first check whether the server is running.
