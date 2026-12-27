@@ -2,9 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import { Author } from './models/Author.js';
-import { Book } from './models/Book.js';
-import { getAllBooks, getBookById, isDuplicate, createBook, replaceBook, deleteBook } from './booksStore.js';
-import { parseId, isPlainObject, validateBook, pickBookFields, validateListQuery } from './validate.js';
+import { Book, GENRES } from './models/Book.js';
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -13,7 +11,7 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/readin
 
 const app = express();
 
-app.use(cors({ origin: CLIENT_ORIGIN }));
+app.use(cors({ origin: CLIENT_ORIGIN, exposedHeaders: ['X-Total-Count'] }));
 app.use(express.json());
 
 app.use((req, res, next) => {
@@ -50,47 +48,73 @@ function handleDbError(err, res) {
 }
 
 //Helpers for the list
+const SORT_FIELDS = ['title', 'year', 'rating', 'createdAt'];
+const LIST_PARAMS = ['genre', 'read', 'author', 'tag', 'q', 'sort', 'order', 'limit', 'page'];
 
-function compareBooks(a, b, sort) {
-  if (sort === 'title' || sort === 'author') {
-    return a[sort].localeCompare(b[sort], undefined, { sensitivity: 'base' });
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function parsePositiveInt(text, max) {
+  const number = Number(text);
+  return /^\d+$/.test(text) && number >= 1 && number <= max ? number : null;
+}
+
+function parseListQuery(query) {
+  for (const name of LIST_PARAMS) {
+    if (Array.isArray(query[name])) {
+      return { error: `Query parameter "${name}" must not be repeated` };
+    }
   }
-  return a[sort] - b[sort];
+
+  const { genre, read, author, tag, q, sort = 'createdAt', order = 'asc' } = query;
+  const filter = {};
+
+  if (genre !== undefined) {
+    if (!GENRES.includes(genre)) {
+      return { error: `"genre" must be one of: ${GENRES.join(', ')}` };
+    }
+    filter.genre = genre;
+  }
+
+  if (read !== undefined) {
+    if (read !== 'true' && read !== 'false') {
+      return { error: '"read" must be "true" or "false"' };
+    }
+    filter.read = read === 'true';
+  }
+
+  if (author !== undefined) {
+    if (!isValidId(author)) return { error: '"author" must be a valid author id' };
+    filter.author = author;
+  }
+
+  if (tag !== undefined) {
+    if (tag.trim() === '') return { error: '"tag" must not be empty' };
+    filter.tags = tag.trim().toLowerCase();
+  }
+
+  if (q !== undefined && q.trim() !== '') {
+    filter.title = { $regex: escapeRegExp(q.trim()), $options: 'i' };
+  }
+
+  if (!SORT_FIELDS.includes(sort)) {
+    return { error: `"sort" must be one of: ${SORT_FIELDS.join(', ')}` };
+  }
+  if (order !== 'asc' && order !== 'desc') {
+    return { error: '"order" must be "asc" or "desc"' };
+  }
+
+  const limit = parsePositiveInt(query.limit ?? '10', 50);
+  if (limit === null) return { error: '"limit" must be an integer between 1 and 50' };
+
+  const page = parsePositiveInt(query.page ?? '1', 1000000);
+  if (page === null) return { error: '"page" must be a positive integer' };
+
+  return { value: { filter, sort: { [sort]: order, _id: order }, limit, page } };
 }
 
-function applyListOptions(books, options) {
-  const { genre, read, q, sort, order, limit, page } = options;
 
-  let result = books.filter((book) => {
-    if (genre !== null && book.genre !== genre) return false;
-    if (read !== null && book.read !== read) return false;
-    if (
-      q !== '' &&
-      !book.title.toLowerCase().includes(q) &&
-      !book.author.toLowerCase().includes(q)
-    ) {
-      return false;
-    }
-    return true;
-  });
-
-  const direction = order === 'desc' ? -1 : 1;
-  result = [...result].sort((a, b) => {
-    if (sort === 'rating') {
-      // Books without a rating always go last, in both directions.
-      if (a.rating === null && b.rating === null) return a.id - b.id;
-      if (a.rating === null) return 1;
-      if (b.rating === null) return -1;
-    }
-    const diff = compareBooks(a, b, sort);
-    return diff !== 0 ? diff * direction : a.id - b.id;
-  });
-
-  const start = (page - 1) * limit;
-  return result.slice(start, start + limit);
-}
-
-//routes
 const AUTHOR_FIELDS = ['name', 'born'];
 
 app.get('/api/authors', async (req, res) => {
@@ -115,12 +139,23 @@ app.post('/api/authors', async (req, res) => {
     handleDbError(err, res);
   }
 });
+
 app.get('/api/books', async (req, res) => {
-  const { error, value } = validateListQuery(req.query);
+  const { error, value } = parseListQuery(req.query);
   if (error) return sendError(res, 400, error);
 
-  const books = await getAllBooks();
-  res.json(applyListOptions(books, value));
+  const { filter, sort, limit, page } = value;
+  const [books, total] = await Promise.all([
+    Book.find(filter)
+      .collation({ locale: 'en', strength: 2 })
+      .sort(sort)
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .populate('author', 'name'),
+    Book.countDocuments(filter),
+  ]);
+
+  res.set('X-Total-Count', String(total)).json(books);
 });
 
 app.patch('/api/authors/:id', async (req, res) => {
