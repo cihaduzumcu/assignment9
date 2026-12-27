@@ -189,6 +189,22 @@ app.delete('/api/books/:id', async (req, res) => {
   res.status(204).end();
 });
 
+app.delete('/api/authors/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) return sendError(res, 400, `"${id}" is not a valid id`);
+
+  const author = await Author.findById(id);
+  if (!author) return sendError(res, 404, `Author with id ${id} not found`);
+
+  const hasBooks = await Book.exists({ author: id });
+  if (hasBooks) {
+    return sendError(res, 409, `${author.name} still has books and cannot be deleted`);
+  }
+
+  await author.deleteOne();
+  res.status(204).end();
+});
+
 
 app.get('/api/stats', async (req, res) => {
   const books = await getAllBooks();
