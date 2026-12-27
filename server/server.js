@@ -163,27 +163,20 @@ app.put('/api/books/:id', async (req, res) => {
   res.json(book);
 });
 
-app.patch('/api/books/:id', async (req, res) => {
-  const id = parseId(req.params.id);
-  if (id === null) return sendError(res, 400, '"id" must be a positive integer');
+app.patch('/api/authors/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) return sendError(res, 400, `"${id}" is not a valid id`);
 
-  if (!isPlainObject(req.body)) {
-    return sendError(res, 400, 'Request body must be a JSON object');
+  const author = await Author.findById(id);
+  if (!author) return sendError(res, 404, `Author with id ${id} not found`);
+
+  try {
+    author.set(pickFields(req.body, AUTHOR_FIELDS));
+    await author.save();
+    res.json(author);
+  } catch (err) {
+    handleDbError(err, res);
   }
-
-  const existing = await getBookById(id);
-  if (!existing) return sendError(res, 404, `Book with id ${id} not found`);
-
-  const merged = { ...existing, ...pickBookFields(req.body) };
-  const { error, value } = validateBook(merged);
-  if (error) return sendError(res, 400, error);
-
-  if (await isDuplicate(value.title, value.author, id)) {
-    return sendError(res, 409, 'A book with this title and author already exists');
-  }
-
-  const book = await replaceBook(id, value);
-  res.json(book);
 });
 
 app.delete('/api/books/:id', async (req, res) => {
