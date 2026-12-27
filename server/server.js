@@ -21,8 +21,32 @@ app.use((req, res, next) => {
   next();
 });
 
-function sendError(res, status, message) {
-  return res.status(status).json({ error: message });
+function sendError(res, status, message, details) {
+  return res.status(status).json({ error: message, details });
+}
+
+function isValidId(id) {
+  return mongoose.isObjectIdOrHexString(id);
+}
+
+function pickFields(body, fields) {
+  return Object.fromEntries(
+    Object.entries(body ?? {}).filter(([key]) => fields.includes(key))
+  );
+}
+
+function handleDbError(err, res) {
+  if (err.name === 'ValidationError') {
+    const details = Object.values(err.errors).map((e) => e.message);
+    return sendError(res, 400, 'Validation failed', details);
+  }
+  if (err.name === 'CastError') {
+    return sendError(res, 400, `Invalid value for "${err.path}"`);
+  }
+  if (err.code === 11000) {
+    return sendError(res, 409, 'A record with these values already exists');
+  }
+  throw err;
 }
 
 //Helpers for the list
@@ -146,6 +170,32 @@ app.delete('/api/books/:id', async (req, res) => {
   if (!deleted) return sendError(res, 404, `Book with id ${id} not found`);
 
   res.status(204).end();
+});
+
+const AUTHOR_FIELDS = ['name', 'born'];
+
+app.get('/api/authors', async (req, res) => {
+  const authors = await Author.find().sort({ name: 1 });
+  res.json(authors);
+});
+
+app.get('/api/authors/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) return sendError(res, 400, `"${id}" is not a valid id`);
+
+  const author = await Author.findById(id);
+  if (!author) return sendError(res, 404, `Author with id ${id} not found`);
+
+  res.json(author);
+});
+
+app.post('/api/authors', async (req, res) => {
+  try {
+    const author = await new Author(pickFields(req.body, AUTHOR_FIELDS)).save();
+    res.status(201).location(`/api/authors/${author.id}`).json(author);
+  } catch (err) {
+    handleDbError(err, res);
+  }
 });
 
 app.get('/api/stats', async (req, res) => {
