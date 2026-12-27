@@ -4,6 +4,7 @@ import BookControls from './components/BookControls.jsx';
 import BookList from './components/BookList.jsx';
 import BookForm from './components/BookForm.jsx';
 import StatsPanel from './components/StatsPanel.jsx';
+import { getAuthors } from './api/authors.js';
 
 const INITIAL_FILTERS = { q: '', genre: '', read: '', sort: '', order: 'asc' };
 
@@ -17,7 +18,8 @@ export default function App() {
   const [stats, setStats] = useState(null);
   const [statsError, setStatsError] = useState(null);
   const [statsKey, setStatsKey] = useState(0);
-
+  const [authors, setAuthors] = useState([]);
+  const [authorsError, setAuthorsError] = useState(null);
   const [editingBook, setEditingBook] = useState(null);
 
   useEffect(() => {
@@ -58,7 +60,23 @@ export default function App() {
     load();
     return () => controller.abort();
   }, [statsKey]);
+    useEffect(() => {
+    const controller = new AbortController();
 
+    async function load() {
+      try {
+        const data = await getAuthors(controller.signal);
+        setAuthors(data);
+        setAuthorsError(null);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        setAuthorsError(err.message);
+      }
+    }
+
+    load();
+    return () => controller.abort();
+  }, []);
   function refreshStats() {
     setStatsKey((key) => key + 1);
   }
@@ -94,16 +112,17 @@ export default function App() {
       <h1>Reading List</h1>
 
       <StatsPanel stats={stats} error={statsError} />
-
+      {authorsError && <p className="error">Could not load authors: {authorsError}</p>}
       {editingBook ? (
         <BookForm
           key={editingBook.id}
           initialBook={editingBook}
+          authors={authors}
           onSubmit={handleReplace}
           onCancel={() => setEditingBook(null)}
         />
       ) : (
-        <BookForm onSubmit={handleCreate} />
+        <BookForm authors={authors} onSubmit={handleCreate} />
       )}
 
       <h2>Books</h2>

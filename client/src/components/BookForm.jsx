@@ -1,21 +1,38 @@
 import { useState } from 'react';
 import { GENRES } from '../api/books.js';
+import ErrorMessage from './ErrorMessage.jsx';
 
-const EMPTY_FORM = { title: '', author: '', year: '', genre: 'fiction', read: false, rating: '' };
+const EMPTY_FORM = {
+  title: '',
+  author: '',
+  year: '',
+  genre: 'fiction',
+  read: false,
+  rating: '',
+  tags: '',
+};
 
 function toFormValues(book) {
   if (!book) return EMPTY_FORM;
   return {
     title: book.title,
-    author: book.author,
+    author: book.author?.id ?? '',
     year: String(book.year),
     genre: book.genre,
     read: book.read,
     rating: book.rating === null ? '' : String(book.rating),
+    tags: book.tags.join(', '),
   };
 }
 
-export default function BookForm({ initialBook, onSubmit, onCancel }) {
+function parseTags(text) {
+  return text
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== '');
+}
+
+export default function BookForm({ initialBook, authors, onSubmit, onCancel }) {
   const [values, setValues] = useState(() => toFormValues(initialBook));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -39,13 +56,14 @@ export default function BookForm({ initialBook, onSubmit, onCancel }) {
       genre: values.genre,
       read: values.read,
       rating: values.read && values.rating !== '' ? Number(values.rating) : null,
+      tags: parseTags(values.tags),
     };
 
     try {
       await onSubmit(book);
       if (!isEdit) setValues(EMPTY_FORM);
     } catch (err) {
-      setError(err.message);
+      setError(err);
     } finally {
       setSubmitting(false);
     }
@@ -62,7 +80,14 @@ export default function BookForm({ initialBook, onSubmit, onCancel }) {
 
       <label>
         Author
-        <input name="author" value={values.author} onChange={handleChange} required />
+        <select name="author" value={values.author} onChange={handleChange} required>
+          <option value="">Choose an author</option>
+          {authors.map((author) => (
+            <option key={author.id} value={author.id}>
+              {author.name}
+            </option>
+          ))}
+        </select>
       </label>
 
       <label>
@@ -98,7 +123,12 @@ export default function BookForm({ initialBook, onSubmit, onCancel }) {
         </select>
       </label>
 
-      {error && <p className="error">{error}</p>}
+      <label>
+        Tags (separate with commas)
+        <input name="tags" value={values.tags} onChange={handleChange} />
+      </label>
+
+      <ErrorMessage error={error} />
 
       <div className="form-buttons">
         <button type="submit" disabled={submitting}>
