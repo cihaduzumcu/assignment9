@@ -477,6 +477,10 @@ docker compose exec -T mongo mongosh readinglist --quiet --eval "db.books.getInd
 
 ## Reasoning questions
 
+### 1. Persistence
+
+I counted the books after each step. After restarting the server there were still 8 books, and after `docker compose down` and `up -d` there were 8 again. After `docker compose down -v` and `up -d` there were 0. The line `mongo-data:/data/db` in `compose.yaml` explains it: the volume is like an external disk. Replacing the computer (the container) does not touch the disk, so the data stays, but `-v` also removes the disk, and the new one is empty.
+
 ### 2. `unique`
 
 When I created "Dune" a second time, I got a `MongoServerError` with code `11000`. The database looks whether the book already exists, and if it does, it gives this error. A validator only checks the values of the new book itself, so it cannot know about the other books; that is why `unique` is not a validator but an index in the database. My `handleDbError` function recognises the code `11000` and answers `409`.
