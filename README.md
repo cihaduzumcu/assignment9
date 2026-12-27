@@ -493,6 +493,10 @@ A malformed id like `abc` is like a phone number with letters: there is no point
 
 The author is referenced, so if I have to correct an author's name, I change it in one place. If the name were written inside every book, I would have to change it in every book of that author, for example twice for Halil Cibran. The tags are embedded, because they are only short words and we always show them together with the book, so no extra query is needed. If every tag also had a color and a description, I would keep the tags in a separate collection like the authors: changing the color of `classic` would then be one change instead of three.
 
+### 6. Integrity and `populate`
+
+I removed my check and deleted George Orwell, who still had a book. After that, the API returned `"author": null` for "1984" and the client showed "Unknown author": MongoDB deleted the author without a warning, and the book still pointed to an id that no longer exists. `populate` takes the author ids stored in the books, looks up those authors and puts their data in place of the ids. It asks for all of them at once, so a list of ten books needs only two queries: one for the books and one for their authors.
+
 ### 7. Secrets and configuration
 
 The connection string is in `server/.env`, in `server/.env.example`, and as a default value in `server.js` and `seed.js`. All of them are committed except `.env`, which is listed in `.gitignore`. A classmate copies `.env.example` to `.env` and writes their own address there, without editing any code. If `.env` contained a password and were on GitHub, other people could access the database too, which would be bad.
