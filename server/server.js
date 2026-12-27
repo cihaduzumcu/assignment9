@@ -123,46 +123,6 @@ app.get('/api/books', async (req, res) => {
   res.json(applyListOptions(books, value));
 });
 
-app.get('/api/books/:id', async (req, res) => {
-  const id = parseId(req.params.id);
-  if (id === null) return sendError(res, 400, '"id" must be a positive integer');
-
-  const book = await getBookById(id);
-  if (!book) return sendError(res, 404, `Book with id ${id} not found`);
-
-  res.json(book);
-});
-
-app.post('/api/books', async (req, res) => {
-  const { error, value } = validateBook(req.body);
-  if (error) return sendError(res, 400, error);
-
-  if (await isDuplicate(value.title, value.author)) {
-    return sendError(res, 409, 'A book with this title and author already exists');
-  }
-
-  const book = await createBook(value);
-  res.status(201).location(`/api/books/${book.id}`).json(book);
-});
-
-app.put('/api/books/:id', async (req, res) => {
-  const id = parseId(req.params.id);
-  if (id === null) return sendError(res, 400, '"id" must be a positive integer');
-
-  const { error, value } = validateBook(req.body);
-  if (error) return sendError(res, 400, error);
-
-  const existing = await getBookById(id);
-  if (!existing) return sendError(res, 404, `Book with id ${id} not found`);
-
-  if (await isDuplicate(value.title, value.author, id)) {
-    return sendError(res, 409, 'A book with this title and author already exists');
-  }
-
-  const book = await replaceBook(id, value);
-  res.json(book);
-});
-
 app.patch('/api/authors/:id', async (req, res) => {
   const { id } = req.params;
   if (!isValidId(id)) return sendError(res, 400, `"${id}" is not a valid id`);
@@ -177,16 +137,6 @@ app.patch('/api/authors/:id', async (req, res) => {
   } catch (err) {
     handleDbError(err, res);
   }
-});
-
-app.delete('/api/books/:id', async (req, res) => {
-  const id = parseId(req.params.id);
-  if (id === null) return sendError(res, 400, '"id" must be a positive integer');
-
-  const deleted = await deleteBook(id);
-  if (!deleted) return sendError(res, 404, `Book with id ${id} not found`);
-
-  res.status(204).end();
 });
 
 app.delete('/api/authors/:id', async (req, res) => {
@@ -205,6 +155,96 @@ app.delete('/api/authors/:id', async (req, res) => {
   res.status(204).end();
 });
 
+const BOOK_FIELDS = ['title', 'author', 'year', 'genre', 'read', 'rating', 'tags'];
+
+async function authorExists(id) {
+  if (!isValidId(id)) return false;
+  const found = await Author.exists({ _id: id });
+  return found !== null;
+}
+
+app.get('/api/books/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) return sendError(res, 400, `"${id}" is not a valid id`);
+
+  const book = await Book.findById(id).populate('author', 'name');
+  if (!book) return sendError(res, 404, `Book with id ${id} not found`);
+
+  res.json(book);
+});
+
+app.post('/api/books', async (req, res) => {
+  const fields = pickFields(req.body, BOOK_FIELDS);
+  if (fields.author !== undefined && !(await authorExists(fields.author))) {
+    return sendError(res, 400, '"author" must be the id of an existing author');
+  }
+
+  try {
+    const book = await new Book(fields).save();
+    await book.populate('author', 'name');
+    res.status(201).location(`/api/books/${book.id}`).json(book);
+  } catch (err) {
+    handleDbError(err, res);
+  }
+});
+
+app.delete('/api/books/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) return sendError(res, 400, `"${id}" is not a valid id`);
+
+  const book = await Book.findByIdAndDelete(id);
+  if (!book) return sendError(res, 404, `Book with id ${id} not found`);
+
+  res.status(204).end();
+});
+
+app.patch('/api/books/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) return sendError(res, 400, `"${id}" is not a valid id`);
+
+  const book = await Book.findById(id);
+  if (!book) return sendError(res, 404, `Book with id ${id} not found`);
+
+  const fields = pickFields(req.body, BOOK_FIELDS);
+  if (fields.author !== undefined && !(await authorExists(fields.author))) {
+    return sendError(res, 400, '"author" must be the id of an existing author');
+  }
+
+  try {
+    book.set(fields);
+    await book.save();
+    await book.populate('author', 'name');
+    res.json(book);
+  } catch (err) {
+    handleDbError(err, res);
+  }
+});
+
+app.put('/api/books/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) return sendError(res, 400, `"${id}" is not a valid id`);
+
+  const book = await Book.findById(id);
+  if (!book) return sendError(res, 404, `Book with id ${id} not found`);
+
+  const fields = pickFields(req.body, BOOK_FIELDS);
+  if (fields.author !== undefined && !(await authorExists(fields.author))) {
+    return sendError(res, 400, '"author" must be the id of an existing author');
+  }
+
+  try {
+    const replacement = new Book(fields);
+    await replacement.validate();
+    for (const field of BOOK_FIELDS) {
+      book.set(field, replacement[field]);
+    }
+    await book.save();
+    await book.populate('author', 'name');
+    res.json(book);
+  } catch (err) {
+    handleDbError(err, res);
+  }
+});
 
 app.get('/api/stats', async (req, res) => {
   const books = await getAllBooks();
