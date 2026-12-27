@@ -92,3 +92,385 @@ client/src/
 Query options for `GET /api/books`: `genre`, `read`, `author`, `tag`, `q` (title), `sort` (`title`, `year`, `rating`, `createdAt`), `order` (`asc`, `desc`), `limit` (1 to 50, default 10) and `page` (default 1).
 
 **Books without a rating:** when sorting by `rating`, they come first with `order=asc` and last with `order=desc`, because MongoDB sorts `null` before every number.
+
+## Testing evidence (curl)
+
+All requests were sent from Git Bash to the running server, in this order, starting from the seed data.
+
+### 1. 200 - list with two filters and a sort
+
+```bash
+curl -s --include "http://localhost:3000/api/books?genre=fiction&tag=classic&sort=year&order=desc"
+```
+
+```text
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+X-Total-Count: 2
+Content-Type: application/json; charset=utf-8
+Content-Length: 554
+ETag: W/"22a-9z5IVRGFlLTJOYiDzrwTQGfRfdo"
+Date: Sun, 27 Dec 2026 14:54:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+[{"id":"6b312505461f4f492955d35c","title":"Dune","author":{"id":"6b312505461f4f492955d355","name":"Frank Herbert"},"year":1965,"genre":"fiction","read":false,"rating":null,"tags":["space","classic"],"createdAt":"2026-12-27T14:47:33.534Z","updatedAt":"2026-12-27T14:47:33.534Z"},{"id":"6b312505461f4f492955d359","title":"1984","author":{"id":"6b312505461f4f492955d352","name":"George Orwell"},"year":1949,"genre":"fiction","read":true,"rating":4,"tags":["classic","dystopia"],"createdAt":"2026-12-27T14:47:33.534Z","updatedAt":"2026-12-27T14:47:33.534Z"}]
+```
+
+### 2. 200 - one book with its populated author
+
+```bash
+curl -s --include http://localhost:3000/api/books/6b312505461f4f492955d35c
+```
+
+```text
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 276
+ETag: W/"114-vs8NuZiyVAAEiaYfc98EL70ayR0"
+Date: Sun, 27 Dec 2026 14:54:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"id":"6b312505461f4f492955d35c","title":"Dune","author":{"id":"6b312505461f4f492955d355","name":"Frank Herbert"},"year":1965,"genre":"fiction","read":false,"rating":null,"tags":["space","classic"],"createdAt":"2026-12-27T14:47:33.534Z","updatedAt":"2026-12-27T14:47:33.534Z"}
+```
+
+### 3. 200 - statistics before a change
+
+```bash
+curl -s --include http://localhost:3000/api/stats
+```
+
+```text
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 121
+ETag: W/"79-fDZL+c+HJvMZ3slDojbO6Z9bKcY"
+Date: Sun, 27 Dec 2026 14:54:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"total":8,"read":6,"unread":2,"averageRating":4.2,"byGenre":{"fantasy":2,"fiction":2,"history":1,"other":2,"science":1}}
+```
+
+### 4. 201 - create a book
+
+```bash
+curl -s --include -X POST http://localhost:3000/api/books -H "Content-Type: application/json" -d '{"title":"Animal Farm","author":"6b312505461f4f492955d352","year":1945,"genre":"fiction","read":true,"rating":5,"tags":["Satire"]}'
+```
+
+```text
+HTTP/1.1 201 Created
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Location: /api/books/6b312699618054dc28b8bbca
+Content-Type: application/json; charset=utf-8
+Content-Length: 270
+ETag: W/"10e-i/6YhGJu7neid+kScM2y9eGYp5s"
+Date: Sun, 27 Dec 2026 14:54:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"id":"6b312699618054dc28b8bbca","title":"Animal Farm","author":{"id":"6b312505461f4f492955d352","name":"George Orwell"},"year":1945,"genre":"fiction","read":true,"rating":5,"tags":["satire"],"createdAt":"2026-12-27T14:54:17.500Z","updatedAt":"2026-12-27T14:54:17.500Z"}
+```
+
+### 5. 200 - statistics after the change
+
+```bash
+curl -s --include http://localhost:3000/api/stats
+```
+
+```text
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 121
+ETag: W/"79-uS6Sd12zrJI32sOmqzErQmpw7hg"
+Date: Sun, 27 Dec 2026 14:54:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"total":9,"read":7,"unread":2,"averageRating":4.3,"byGenre":{"fantasy":2,"fiction":3,"history":1,"other":2,"science":1}}
+```
+
+### 6. 400 - invalid body with details
+
+```bash
+curl -s --include -X POST http://localhost:3000/api/books -H "Content-Type: application/json" -d '{"title":" ","year":3000,"genre":"poem"}'
+```
+
+```text
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 213
+ETag: W/"d5-1oGEsgFN2Nx/Y3gj9pnes4LwTKY"
+Date: Sun, 27 Dec 2026 14:54:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Validation failed","details":["author is required","title is required","year must be a whole number and not in the future","genre must be one of: fiction, non-fiction, science, history, fantasy, other"]}
+```
+
+### 7. 400 - rating for a book that is not read
+
+```bash
+curl -s --include -X PATCH http://localhost:3000/api/books/6b312505461f4f492955d35c -H "Content-Type: application/json" -d '{"rating":4}'
+```
+
+```text
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 84
+ETag: W/"54-dmkuE/jrwkkwh58WNLgzObdOStE"
+Date: Sun, 27 Dec 2026 14:54:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Validation failed","details":["rating is allowed only when read is true"]}
+```
+
+### 8. 400 - malformed id
+
+```bash
+curl -s --include http://localhost:3000/api/books/abc
+```
+
+```text
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 37
+ETag: W/"25-2rMTynDX4FcbvXZy3WZaUny3pW8"
+Date: Sun, 27 Dec 2026 14:54:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"\"abc\" is not a valid id"}
+```
+
+### 9. 404 - well-formed id that does not exist
+
+```bash
+curl -s --include http://localhost:3000/api/books/aaaaaaaaaaaaaaaaaaaaaaaa
+```
+
+```text
+HTTP/1.1 404 Not Found
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 59
+ETag: W/"3b-RxuOO8AgEtRcIRAf7RKAWsNdgRg"
+Date: Sun, 27 Dec 2026 14:54:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Book with id aaaaaaaaaaaaaaaaaaaaaaaa not found"}
+```
+
+### 10. 400 - author id that does not exist
+
+```bash
+curl -s --include -X POST http://localhost:3000/api/books -H "Content-Type: application/json" -d '{"title":"Test","author":"aaaaaaaaaaaaaaaaaaaaaaaa","year":2000}'
+```
+
+```text
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 59
+ETag: W/"3b-zfUUKXnAPEfawOt/jlVesKu20go"
+Date: Sun, 27 Dec 2026 14:54:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"\"author\" must be the id of an existing author"}
+```
+
+### 11. 409 - duplicate book, different letter case
+
+```bash
+curl -s --include -X POST http://localhost:3000/api/books -H "Content-Type: application/json" -d '{"title":"ANIMAL FARM","author":"6b312505461f4f492955d352","year":1945}'
+```
+
+```text
+HTTP/1.1 409 Conflict
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 53
+ETag: W/"35-U5N6jK++59fV+OHV/tk2IbHs7BU"
+Date: Sun, 27 Dec 2026 14:54:17 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"A record with these values already exists"}
+```
+
+### 12. 409 - delete an author who still has books
+
+```bash
+curl -s --include -X DELETE http://localhost:3000/api/authors/6b312505461f4f492955d352
+```
+
+```text
+HTTP/1.1 409 Conflict
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 63
+ETag: W/"3f-6O6QLYQT9pVevrlA0PEGOLImzbs"
+Date: Sun, 27 Dec 2026 14:54:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"George Orwell still has books and cannot be deleted"}
+```
+
+### 13. 204 - delete a book
+
+```bash
+curl -s --include -X DELETE http://localhost:3000/api/books/6b312699618054dc28b8bbca
+```
+
+```text
+HTTP/1.1 204 No Content
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Date: Sun, 27 Dec 2026 14:54:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+```
+
+### 14. 404 - the same delete repeated
+
+```bash
+curl -s --include -X DELETE http://localhost:3000/api/books/6b312699618054dc28b8bbca
+```
+
+```text
+HTTP/1.1 404 Not Found
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count
+Content-Type: application/json; charset=utf-8
+Content-Length: 59
+ETag: W/"3b-zoLAQGy82AULnPhPNPgHplACKqY"
+Date: Sun, 27 Dec 2026 14:54:18 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Book with id 6b312699618054dc28b8bbca not found"}
+```
+
+## mongosh evidence
+
+The commands were run inside the MongoDB container.
+
+### db.books.findOne()
+
+```bash
+docker compose exec -T mongo mongosh readinglist --quiet --eval "db.books.findOne()"
+```
+
+```text
+{
+  _id: ObjectId('6b312505461f4f492955d359'),
+  title: '1984',
+  author: ObjectId('6b312505461f4f492955d352'),
+  year: 1949,
+  genre: 'fiction',
+  read: true,
+  rating: 4,
+  tags: [ 'classic', 'dystopia' ],
+  createdAt: ISODate('2026-12-27T14:47:33.534Z'),
+  updatedAt: ISODate('2026-12-27T14:47:33.534Z'),
+  __v: 0
+}
+```
+
+### db.authors.findOne()
+
+```bash
+docker compose exec -T mongo mongosh readinglist --quiet --eval "db.authors.findOne()"
+```
+
+```text
+{
+  _id: ObjectId('6b312505461f4f492955d351'),
+  name: 'J.R.R. Tolkien',
+  born: 1892,
+  createdAt: ISODate('2026-12-27T14:47:33.520Z'),
+  updatedAt: ISODate('2026-12-27T14:47:33.520Z'),
+  __v: 0
+}
+```
+
+### db.books.getIndexes()
+
+```bash
+docker compose exec -T mongo mongosh readinglist --quiet --eval "db.books.getIndexes()"
+```
+
+```text
+[
+  { v: 2, key: { _id: 1 }, name: '_id_' },
+  {
+    v: 2,
+    key: { title: 1, author: 1 },
+    name: 'title_1_author_1',
+    unique: true,
+    collation: {
+      locale: 'en',
+      caseLevel: false,
+      caseFirst: 'off',
+      strength: 2,
+      numericOrdering: false,
+      alternate: 'non-ignorable',
+      maxVariable: 'punct',
+      normalization: false,
+      backwards: false,
+      version: '57.1'
+    }
+  }
+]
+```
