@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 import { Author } from './models/Author.js';
 import { Book, GENRES } from './models/Book.js';
 import { User } from './models/User.js';
+import { requireAuth } from './middleware/auth.js';
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -177,6 +178,13 @@ app.post('/api/auth/login', async (req, res) => {
   }
 
   res.json({ token: createToken(user), user });
+});
+
+//Everything below needs a valid token
+app.use('/api/me', requireAuth);
+
+app.get('/api/me', (req, res) => {
+  res.json(req.user);
 });
 
 const AUTHOR_FIELDS = ['name', 'born'];
