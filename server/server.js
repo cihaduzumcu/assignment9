@@ -91,6 +91,22 @@ function applyListOptions(books, options) {
 }
 
 //routes
+const AUTHOR_FIELDS = ['name', 'born'];
+
+app.get('/api/authors', async (req, res) => {
+  const authors = await Author.find().sort({ name: 1 });
+  res.json(authors);
+});
+
+app.get('/api/authors/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) return sendError(res, 400, `"${id}" is not a valid id`);
+
+  const author = await Author.findById(id);
+  if (!author) return sendError(res, 404, `Author with id ${id} not found`);
+
+  res.json(author);
+});
 app.get('/api/books', async (req, res) => {
   const { error, value } = validateListQuery(req.query);
   if (error) return sendError(res, 400, error);
