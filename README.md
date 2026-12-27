@@ -474,3 +474,17 @@ docker compose exec -T mongo mongosh readinglist --quiet --eval "db.books.getInd
   }
 ]
 ```
+
+## Reasoning questions
+
+### 4. Not found vs invalid
+
+A malformed id like `abc` is like a phone number with letters: there is no point in even calling it. My API answers `400` without asking the database. Without my check, Mongoose would throw a `CastError`, because it cannot convert the text to an ObjectId. A well-formed id that matches nothing is like a correct number that nobody uses: Mongoose searches for it and returns `null`, so my API answers `404` with a "not found" message.
+
+### 5. Embedding vs referencing
+
+The author is referenced, so if I have to correct an author's name, I change it in one place. If the name were written inside every book, I would have to change it in every book of that author, for example twice for Halil Cibran. The tags are embedded, because they are only short words and we always show them together with the book, so no extra query is needed. If every tag also had a color and a description, I would keep the tags in a separate collection like the authors: changing the color of `classic` would then be one change instead of three.
+
+### 7. Secrets and configuration
+
+The connection string is in `server/.env`, in `server/.env.example`, and as a default value in `server.js` and `seed.js`. All of them are committed except `.env`, which is listed in `.gitignore`. A classmate copies `.env.example` to `.env` and writes their own address there, without editing any code. If `.env` contained a password and were on GitHub, other people could access the database too, which would be bad.
