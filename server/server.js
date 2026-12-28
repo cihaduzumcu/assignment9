@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 import { Author } from './models/Author.js';
 import { Book, GENRES } from './models/Book.js';
 import { User } from './models/User.js';
+import { checkNewCredentials, hashPassword } from './credentials.js';
 import { requireAuth, requireRole } from './middleware/auth.js';
 import { logger } from './middleware/logger.js';
 import { validateId } from './middleware/validateId.js';
@@ -126,22 +127,7 @@ function parseListQuery(query) {
 }
 
 //Register and login
-const BCRYPT_COST = 12;
-const MIN_PASSWORD_CHARS = 8;
-const MAX_PASSWORD_BYTES = 72;
 
-function checkNewCredentials({ email, password }) {
-  if (typeof email !== 'string' || typeof password !== 'string') {
-    return 'email and password are required and must be text';
-  }
-  if (password.length < MIN_PASSWORD_CHARS) {
-    return `password must be at least ${MIN_PASSWORD_CHARS} characters`;
-  }
-  if (Buffer.byteLength(password) > MAX_PASSWORD_BYTES) {
-    return `password must be at most ${MAX_PASSWORD_BYTES} bytes`;
-  }
-  return null;
-}
 
 app.post('/api/auth/register', async (req, res) => {
   const { email, password } = req.body ?? {};
@@ -149,7 +135,7 @@ app.post('/api/auth/register', async (req, res) => {
   if (problem) return sendError(res, 400, problem);
 
   try {
-    const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+    const passwordHash = await hashPassword(password);
     const user = await User.create({ email, passwordHash });
     res.status(201).json(user);
   } catch (err) {
